@@ -1,0 +1,35 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Runtime data
+var/
+
+# Local review artifacts
+PROJECT_SOURCE_REVIEW.txt
+
+# Local scripts not reviewed for secrets
+supabase_login_check.py
+check_permissions.py
+seed_permissions.py

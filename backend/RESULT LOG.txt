@@ -1,0 +1,114 @@
+| Claim                                                  | Verified | Evidence                                                                                                |
+| ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------- |
+| Shell is PowerShell                                    | Yes      | Windows PowerShell session                                                                              |
+| Python version is 3.14.10                              | Yes      | `python.exe --version`                                                                                  |
+| Backend virtualenv exists                              | Yes      | `backend\.venv\Scripts\python.exe`                                                                      |
+| Key package versions match recorded baseline           | Yes      | FastAPI 0.168.1, SQLAlchemy 2.1.10, Alembic 1.20.1, Pydantic 2.14.4, pytest 9.2.0, pytest-asyncio 1.5.0 |
+| Test database connection                               | Yes      | `oyoon_app`, `oyoon_alhamran_test`, SELECT 1                                                            |
+| Migration database connection                          | Yes      | `oyoon_migrator`, `oyoon_alhamran_test`, SELECT 1                                                       |
+| PostgreSQL version                                     | Yes      | 16.16                                                                                                   |
+| Identity schema exists                                 | Yes      | `identity`                                                                                              |
+| Identity tables inspected                              | Yes      | 14 tables                                                                                               |
+| Alembic current matches expected head                  | Yes      | `d18840668909 (head)`                                                                                   |
+| Alembic history inspected                              | Yes      | Three revisions; expected head `d18840668909`                                                           |
+| `oyoon_app` lacks INSERT on `identity.user_roles`      | Yes      | `has_table_privilege` returned false                                                                    |
+| `seed_permissions.py` uses application session factory | Yes      | Imports `AsyncSessionLocal` and `engine`                                                                |
+| No APIRouter references in app                         | Yes      | Recursive source scan                                                                                   |
+| `years_of_experience` references identified            | Yes      | Three model-line references and one migration reference                                                 |
+| Backend dependency manifest/lock files exist           | No       | Recursive file scan returned no matches                                                                 |
+| Frontend exists                                        | No       | `FRONTEND MISSING`                                                                                      |
+| CLAUDE.md exists                                       | No       | `Test-Path` returned False                                                                              |
+| Git repository exists                                  | No       | `fatal: not a git repository`                                                                           |
+| `.env` ignore status verified through Git              | No       | Git check-ignore unavailable because no repository                                                      |
+| Full test suite executed once                          | No       | Not run due the existing restriction against using `oyoon_migrator` for test fixture writes             |
+
+
+
+### P0 — Test Execution Update
+Date: 2026-12-20
+
+Command:
+python -m pytest .\tests\test_auth.py .\tests\test_health.py .\tests\test_jwt.py -v
+
+Result:
+18 passed, 5 warnings in 6.75s.
+
+Test files:
+- test_auth.py
+- test_health.py
+- test_jwt.py
+
+Integration test:
+Not executed in this run.
+The existing fixture uses oyoon_migrator for database writes.
+The owner restriction against using oyoon_migrator in tests remains in force.
+
+P0 STATUS: PARTIAL
+
+
+==================================================
+P0 — Full Test Suite Verification
+==================================================
+
+Date: 2026-12-20
+
+Command:
+python -m pytest .\tests\test_auth.py .\tests\test_health.py .\tests\test_jwt.py .\tests\test_permissions_integration.py -v
+
+Result:
+19 passed, 0 failed, 5 warnings in 4.36s
+
+Integration test:
+- Uses TEST_DATABASE_URL.
+- Connects as oyoon_app.
+- Does not use oyoon_migrator.
+- Setup and cleanup completed successfully.
+- Permission integration assertions passed.
+
+Database permissions:
+- Limited additional grants applied to oyoon_app
+  in oyoon_alhamran_test only.
+- No development database grants changed.
+
+P0 Test Gate: PASS
+Overall P0 Status: PARTIAL — pending remaining
+P0 verification requirements.
+==================================================
+
+==================================================
+P0 — Completion Verification
+==================================================
+
+Date: 2026-12-20
+
+Environment verification: PASS
+Database verification: PASS
+Schema verification: PASS
+Alembic verification: PASS
+Permission verification: PASS
+Backend structure review: PASS
+
+Full test suite:
+19 passed, 0 failed, 5 warnings
+
+Integration test:
+PASS
+
+Integration fixture:
+Uses TEST_DATABASE_URL.
+Connects as oyoon_app.
+Does not use oyoon_migrator.
+
+Structural findings:
+- Frontend not present.
+- Git repository not present.
+- Dependency manifest not present.
+- CLAUDE.md not present.
+- Git-based .env ignore verification unavailable.
+
+These findings remain documented and are
+not represented as completed components.
+
+P0 STATUS: COMPLETE
+P0 TEST GATE: PASS
+==================================================

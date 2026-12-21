@@ -1,0 +1,62 @@
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.core.security import get_active_user, require_role
+from app.db.session import engine
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    debug=settings.debug,
+    lifespan=lifespan,
+)
+
+
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "healthy",
+        "application": settings.app_name,
+    }
+
+
+@app.get("/health/database")
+async def database_health_check():
+    async with engine.connect() as connection:
+        result = await connection.execute(text("SELECT 1"))
+        value = result.scalar_one()
+
+    return {
+        "status": "healthy",
+        "database": "connected",
+        "test": value,
+    }
+
+
+@app.get("/auth/me")
+async def get_my_account(
+    current_user: dict = Depends(get_active_user),
+):
+    return {
+        "authenticated": True,
+        "user": current_user,
+    }
+@app.get("/owner/access-check")
+async def owner_access_check(
+    current_user: dict = Depends(require_role("owner")),
+):
+    return {
+        "authorized": True,
+        "role": "owner",
+        "user_id": current_user["id"],
+    }
