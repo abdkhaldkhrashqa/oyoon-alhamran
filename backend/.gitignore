@@ -32,7 +32,6 @@ PROJECT_SOURCE_REVIEW.txt
 # Local scripts not reviewed for secrets
 supabase_login_check.py
 check_permissions.py
-seed_permissions.py
 
 # Local review artifacts
 PROJECT_ROOT_REVIEW.txt
