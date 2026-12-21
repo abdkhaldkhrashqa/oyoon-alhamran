@@ -48,8 +48,8 @@ def validate_database_url(variable_name: str, expected_user: str):
 @pytest.fixture
 def test_users():
     test_url = validate_database_url(
-        "TEST_DATABASE_URL",
-        "oyoon_app",
+        "MIGRATION_DATABASE_URL",
+        "oyoon_migrator",
     )
 
     setup_engine = create_engine(test_url)
@@ -74,7 +74,7 @@ def test_users():
             ).one()
 
             assert database_name == TEST_DATABASE
-            assert database_user == "oyoon_app"
+            assert database_user == "oyoon_migrator"
 
         with setup_engine.begin() as conn:
             role_ids = dict(
