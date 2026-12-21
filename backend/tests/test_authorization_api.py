@@ -50,3 +50,24 @@ async def test_anonymous_user_cannot_access_owner_endpoint(
     response = await api_client.get("/owner/access-check")
 
     assert response.status_code == 401
+
+
+async def test_auth_me_does_not_expose_auth_user_id(
+    api_client,
+    make_user,
+):
+    user = await make_user()
+
+    await api_client.as_user(user)
+
+    response = await api_client.get("/auth/me")
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["authenticated"] is True
+    assert "auth_user_id" not in body["user"]
+    assert "id" in body["user"]
+    assert "email" in body["user"]
+    assert "account_status" in body["user"]

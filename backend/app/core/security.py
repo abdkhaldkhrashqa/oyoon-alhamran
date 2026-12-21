@@ -80,11 +80,12 @@ async def get_active_user(
         )
 
     return {
-        "id": str(user.id),
-        "auth_user_id": str(user.auth_user_id),
-        "email": current_user.get("email"),
-        "account_status": user.account_status,
-    }
+           "id": str(user.id),
+           "email": current_user.get("email"),
+           "account_status": user.account_status,
+       }
+
+
 def require_role(required_role: str):
 
     async def role_checker(
