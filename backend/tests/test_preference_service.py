@@ -1,4 +1,6 @@
 import pytest
+import asyncio
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.services.preference_service import (
     get_user_preferences,
@@ -88,3 +90,75 @@ async def test_update_rejects_non_dictionary(db_session, make_user):
             user.id,
             ["dark"],
         )
+@pytest.mark.asyncio
+async def test_concurrent_updates_create_missing_preferences(
+    app_engine,
+    make_user,
+):
+    user = await make_user()
+
+    session_factory = async_sessionmaker(
+        app_engine,
+        expire_on_commit=False,
+    )
+
+    async def update_preferences(updates):
+        async with session_factory() as session:
+            return await update_user_preferences(
+                session,
+                user.id,
+                updates,
+            )
+
+    await asyncio.gather(
+        update_preferences({"theme": "dark"}),
+        update_preferences({"notifications": True}),
+    )
+
+    async with session_factory() as session:
+        preferences = await get_user_preferences(session, user.id)
+
+    assert preferences == {
+        "theme": "dark",
+        "notifications": True,
+    }
+@pytest.mark.asyncio
+async def test_concurrent_updates_preserve_existing_preferences(
+    app_engine,
+    make_user,
+):
+    user = await make_user()
+
+    session_factory = async_sessionmaker(
+        app_engine,
+        expire_on_commit=False,
+    )
+
+    async with session_factory() as session:
+        await create_user_preferences(
+            session,
+            user.id,
+            {"theme": "dark", "language": "en"},
+        )
+
+    async def update_preferences(updates):
+        async with session_factory() as session:
+            await update_user_preferences(
+                session,
+                user.id,
+                updates,
+            )
+
+    await asyncio.gather(
+        update_preferences({"theme": "light"}),
+        update_preferences({"notifications": True}),
+    )
+
+    async with session_factory() as session:
+        preferences = await get_user_preferences(session, user.id)
+
+    assert preferences == {
+        "theme": "light",
+        "language": "en",
+        "notifications": True,
+    }

@@ -117,11 +117,12 @@ async def change_username(
     if profile is None:
         raise ValueError("User profile not found.")
 
-    if profile.username == new_username:
+    if profile.username.casefold() == new_username.casefold():
+        await db.commit()
+        await db.refresh(profile)
         return profile
 
     old_username = profile.username
-
     profile.username = new_username
 
     history = UsernameHistory(

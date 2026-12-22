@@ -131,3 +131,25 @@ async def test_create_profile_rejects_invalid_username(
             user.id,
             "ab",
         )
+@pytest.mark.asyncio
+async def test_change_username_case_only_is_noop(
+    db_session,
+    make_user,
+):
+    user = await make_user()
+    original_username = user.username
+
+    profile = await change_username(
+        db_session,
+        user.id,
+        original_username.swapcase(),
+    )
+
+    assert profile.username == original_username
+
+    result = await db_session.execute(
+        select(UsernameHistory).where(
+            UsernameHistory.user_id == user.id
+        )
+    )
+    assert result.scalars().all() == []

@@ -1,5 +1,4 @@
 from uuid import UUID
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +25,8 @@ async def record_consent(
 
     if not document_version or len(document_version) > 30:
         raise ValueError("Invalid document version.")
+    if source is not None and len(source) > 50:
+        raise ValueError("Invalid consent source.")
 
     record = UserConsent(
         user_id=user_id,

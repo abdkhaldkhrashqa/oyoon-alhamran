@@ -95,3 +95,34 @@ async def test_invalid_document_version_is_rejected(db_session, make_user):
         await grant_consent(
             db_session, user.id, "terms", ""
         )
+@pytest.mark.asyncio
+async def test_document_version_max_length_is_enforced(
+    db_session,
+    make_user,
+):
+    user = await make_user()
+
+    with pytest.raises(ValueError, match="Invalid document version"):
+        await grant_consent(
+            db_session,
+            user.id,
+            "terms",
+            "v" * 31,
+        )
+
+
+@pytest.mark.asyncio
+async def test_source_max_length_is_enforced(
+    db_session,
+    make_user,
+):
+    user = await make_user()
+
+    with pytest.raises(ValueError, match="Invalid consent source"):
+        await grant_consent(
+            db_session,
+            user.id,
+            "terms",
+            "1.0",
+            source="s" * 51,
+        )
