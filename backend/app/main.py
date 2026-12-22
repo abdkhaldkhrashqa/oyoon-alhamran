@@ -6,6 +6,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.security import get_active_user, require_role
 from app.db.session import engine
+from app.api.account import router as account_router
 
 
 @asynccontextmanager
@@ -20,6 +21,8 @@ app = FastAPI(
     debug=settings.debug,
     lifespan=lifespan,
 )
+
+app.include_router(account_router)
 
 
 @app.get("/health")
@@ -51,6 +54,8 @@ async def get_my_account(
         "authenticated": True,
         "user": current_user,
     }
+
+
 @app.get("/owner/access-check")
 async def owner_access_check(
     current_user: dict = Depends(require_role("owner")),
