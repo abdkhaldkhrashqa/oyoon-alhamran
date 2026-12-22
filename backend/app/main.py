@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.security import get_active_user, require_role
 from app.db.session import engine
 from app.api.account import router as account_router
-
+from app.api.teacher_applications import router as teacher_applications_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -23,7 +23,7 @@ app = FastAPI(
 )
 
 app.include_router(account_router)
-
+app.include_router(teacher_applications_router)
 
 @app.get("/health")
 async def health_check():

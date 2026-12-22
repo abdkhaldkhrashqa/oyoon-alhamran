@@ -43,6 +43,21 @@ register_cleanup("identity.username_history", "user_id")
 
 
 async def purge_user(admin_conn, user_id) -> None:
+    await admin_conn.execute(
+        text(
+            """
+            DELETE FROM "identity"."teacher_application_history"
+            WHERE "application_id" IN (
+                SELECT "id"
+                FROM "identity"."teacher_applications"
+                WHERE "user_id" = :user_id
+                   OR "reviewed_by_user_id" = :user_id
+            )
+            """
+        ),
+        {"user_id": user_id},
+    )
+
     for qualified_table, user_column in reversed(_CLEANUP_TABLES):
         schema, table_name = qualified_table.split(".", 1)
 
@@ -56,5 +71,6 @@ async def purge_user(admin_conn, user_id) -> None:
         text('DELETE FROM "identity"."users" WHERE "id" = :user_id'),
         {"user_id": user_id},
     )
+
 
     await admin_conn.commit()
