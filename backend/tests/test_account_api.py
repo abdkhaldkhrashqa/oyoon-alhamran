@@ -180,9 +180,84 @@ async def test_profile_rejects_unsupported_update_field(api_client, make_user):
         json={"username": "unauthorized_username_change"},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 422
 
     profile_response = await api_client.get("/account/profile")
 
     assert profile_response.status_code == 200
     assert profile_response.json()["username"] == user.username
+@pytest.mark.asyncio
+async def test_profile_rejects_null_preferred_language(api_client, make_user):
+    user = await make_user()
+    await api_client.as_user(user)
+
+    response = await api_client.patch(
+        "/account/profile",
+        json={"preferred_language": None},
+    )
+
+    assert response.status_code == 422
+
+    profile_response = await api_client.get("/account/profile")
+
+    assert profile_response.status_code == 200
+    assert profile_response.json()["preferred_language"] == "en"
+@pytest.mark.asyncio
+async def test_profile_rejects_fields_exceeding_max_length(api_client, make_user):
+    user = await make_user()
+    await api_client.as_user(user)
+
+    invalid_updates = [
+        {"display_name": "x" * 101},
+        {"preferred_language": "x" * 11},
+        {"timezone": "x" * 65},
+        {"avatar_key": "x" * 501},
+    ]
+
+    for payload in invalid_updates:
+        response = await api_client.patch("/account/profile", json=payload)
+        assert response.status_code == 422
+@pytest.mark.asyncio
+async def test_consent_rejects_invalid_payloads(api_client, make_user):
+    user = await make_user()
+    await api_client.as_user(user)
+
+    invalid_payloads = [
+        {
+            "document_type": "unknown",
+            "document_version": "1.0",
+            "source": "web",
+        },
+        {
+            "document_type": "terms",
+            "document_version": "x" * 31,
+            "source": "web",
+        },
+        {
+            "document_type": "terms",
+            "document_version": "1.0",
+            "source": "x" * 51,
+        },
+    ]
+
+    for payload in invalid_payloads:
+        response = await api_client.post("/account/consents", json=payload)
+        assert response.status_code == 422
+@pytest.mark.asyncio
+async def test_username_rejects_invalid_formats(api_client, make_user):
+    user = await make_user()
+    await api_client.as_user(user)
+
+    invalid_usernames = [
+        "ab",
+        "x" * 31,
+        "invalid username",
+        "user@name",
+    ]
+
+    for username in invalid_usernames:
+        response = await api_client.patch(
+            "/account/username",
+            json={"username": username},
+        )
+        assert response.status_code == 422

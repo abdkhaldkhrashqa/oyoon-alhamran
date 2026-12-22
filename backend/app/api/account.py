@@ -3,8 +3,17 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
 from app.core.security import get_active_user
+from app.db.session import get_db
+
+from app.schemas.account import (
+    ProfileUpdate,
+    UsernameUpdate,
+    PreferencesUpdate,
+    ConsentCreate,
+    ProfileResponse,
+    ConsentResponse,
+)
 
 from app.services.profile_service import (
     get_user_profile,
@@ -23,6 +32,7 @@ from app.services.consent_service import (
     get_user_consents,
 )
 
+
 router = APIRouter(prefix="/account", tags=["Account"])
 
 
@@ -30,7 +40,7 @@ def get_user_id(current_user: dict) -> UUID:
     return UUID(str(current_user["id"]))
 
 
-@router.get("/profile")
+@router.get("/profile", response_model=ProfileResponse)
 async def read_profile(
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
@@ -43,39 +53,33 @@ async def read_profile(
     return profile
 
 
-@router.patch("/profile")
+@router.patch("/profile", response_model=ProfileResponse)
 async def edit_profile(
-    updates: dict,
+    updates: ProfileUpdate,
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        profile = await update_user_profile(
+        return await update_user_profile(
             db,
             get_user_id(current_user),
-            **updates,
+            **updates.model_dump(exclude_unset=True),
         )
-        return profile
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.patch("/username")
+@router.patch("/username", response_model=ProfileResponse)
 async def edit_username(
-    payload: dict,
+    payload: UsernameUpdate,
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ):
-    new_username = payload.get("username")
-
-    if not isinstance(new_username, str):
-        raise HTTPException(status_code=400, detail="Username is required.")
-
     try:
         return await change_username(
             db,
             get_user_id(current_user),
-            new_username,
+            payload.username,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -91,7 +95,7 @@ async def read_preferences(
 
 @router.patch("/preferences")
 async def edit_preferences(
-    updates: dict,
+    updates: PreferencesUpdate,
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -99,14 +103,14 @@ async def edit_preferences(
         record = await update_user_preferences(
             db,
             get_user_id(current_user),
-            updates,
+            updates.root,
         )
         return record.preferences
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/consents")
+@router.get("/consents", response_model=list[ConsentResponse])
 async def read_consents(
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
@@ -114,9 +118,9 @@ async def read_consents(
     return await get_user_consents(db, get_user_id(current_user))
 
 
-@router.post("/consents")
+@router.post("/consents", response_model=ConsentResponse)
 async def create_consent(
-    payload: dict,
+    payload: ConsentCreate,
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -124,17 +128,17 @@ async def create_consent(
         return await grant_consent(
             db,
             get_user_id(current_user),
-            payload.get("document_type"),
-            payload.get("document_version"),
-            payload.get("source"),
+            payload.document_type,
+            payload.document_version,
+            payload.source,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/consents/revoke")
+@router.post("/consents/revoke", response_model=ConsentResponse)
 async def cancel_consent(
-    payload: dict,
+    payload: ConsentCreate,
     current_user: dict = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -142,9 +146,9 @@ async def cancel_consent(
         return await revoke_consent(
             db,
             get_user_id(current_user),
-            payload.get("document_type"),
-            payload.get("document_version"),
-            payload.get("source"),
+            payload.document_type,
+            payload.document_version,
+            payload.source,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
