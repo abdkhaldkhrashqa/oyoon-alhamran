@@ -1,5 +1,6 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,6 +8,7 @@ class Settings(BaseSettings):
     app_name: str = "OYOON ALHAMRAN"
     app_env: str = "development"
     debug: bool = False
+    points_answer_accepted: int = Field(default=0, ge=0)
 
     # Local PostgreSQL
     database_url: str

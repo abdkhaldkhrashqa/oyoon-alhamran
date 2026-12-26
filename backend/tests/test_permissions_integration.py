@@ -17,6 +17,9 @@ from sqlalchemy.ext.asyncio import (
 from app.models import User, UserRole
 from app.models.role import Role
 from app.services.permission_service import user_has_permission
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 TEST_DATABASE = "oyoon_alhamran_test"
@@ -140,8 +143,6 @@ def test_users():
                 )
         finally:
             setup_engine.dispose()
-
-
 def test_user_has_permission_integration(test_users):
 
     async def run_test():
@@ -164,6 +165,7 @@ def test_user_has_permission_integration(test_users):
         try:
             async with session_factory() as db:
 
+                # Existing permission tests
                 assert await user_has_permission(
                     db, test_users["student"], "courses.view"
                 ) is True
@@ -199,6 +201,40 @@ def test_user_has_permission_integration(test_users):
                 assert await user_has_permission(
                     db, test_users["dual_role"], "courses.create"
                 ) is True
+
+                # P12: Teacher permissions
+                assert await user_has_permission(
+                    db, test_users["teacher"], "teaching.answer"
+                ) is True
+
+                assert await user_has_permission(
+                    db, test_users["teacher"], "teaching.review"
+                ) is False
+
+                assert await user_has_permission(
+                    db, test_users["teacher"], "points.adjust"
+                ) is False
+
+                # P12: Admin and owner permissions
+                for role_name in ("admin", "owner"):
+                    for permission in (
+                        "teaching.answer",
+                        "teaching.review",
+                        "points.adjust",
+                    ):
+                        assert await user_has_permission(
+                            db, test_users[role_name], permission
+                        ) is True
+
+                # P12: Student permissions
+                for permission in (
+                    "teaching.answer",
+                    "teaching.review",
+                    "points.adjust",
+                ):
+                    assert await user_has_permission(
+                        db, test_users["student"], permission
+                    ) is False
 
         finally:
             await engine.dispose()

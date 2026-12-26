@@ -1,4 +1,9 @@
 from app.models.user import User
+from app.models.language import Language
+from app.models.points_ledger import PointsLedger
+from app.models.answer_rating import AnswerRating
+from app.models.answer import Answer
+from app.models.student_question import StudentQuestion
 from app.models.user_profile import UserProfile
 from app.models.permission import Permission
 from app.models.role_permission import RolePermission
@@ -14,7 +19,12 @@ from app.models.teacher_application import TeacherApplication
 from app.models.teacher_application_history import TeacherApplicationHistory
 
 __all__ = [
+    "PointsLedger",
+    "AnswerRating",
+    "Answer",
+    "StudentQuestion",
     "User",
+    "Language",
     "UserProfile",
     "Role",
     "UserRole",
