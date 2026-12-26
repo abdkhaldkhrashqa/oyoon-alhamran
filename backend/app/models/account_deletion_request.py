@@ -10,8 +10,8 @@ from sqlalchemy import (
     String,
     func,
     text,
+    Uuid,
 )
-from sqlalchemy import Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -22,8 +22,7 @@ class AccountDeletionRequest(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN "
-            "('pending', 'processing', 'cancelled', 'completed', 'rejected')",
+            "status IN ('pending', 'processing', 'cancelled', 'completed', 'rejected')",
             name="valid_deletion_request_status",
         ),
         Index(
@@ -35,9 +34,7 @@ class AccountDeletionRequest(Base):
             "uq_identity_deletion_requests_one_open_per_user",
             "user_id",
             unique=True,
-            postgresql_where=text(
-                "status IN ('pending', 'processing')"
-            ),
+            postgresql_where=text("status IN ('pending', 'processing')"),
         ),
         {"schema": "identity"},
     )
@@ -77,6 +74,26 @@ class AccountDeletionRequest(Base):
     )
 
     completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    decision_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("identity.users.id"),
+        nullable=True,
+    )
+
+    decision_reason_code: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    decision_details: Mapped[str | None] = mapped_column(
+        String(2000),
+        nullable=True,
+    )
+
+    decided_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )
