@@ -27,6 +27,7 @@ DEFAULT_PERMISSIONS = [
     {"name": "teaching.answer", "description": "Submit teacher answers"},
     {"name": "teaching.review", "description": "Review teacher answers"},
     {"name": "points.adjust", "description": "Adjust user points"},
+    {"name": "billing.manage", "description": "Manage plans and subscriptions"},
 ]
 
 
@@ -50,6 +51,7 @@ async def seed_permissions(db: AsyncSession) -> None:
                 "teaching.answer",
                 "teaching.review",
                 "points.adjust",
+                "billing.manage",
             ])
         )
     )
@@ -64,11 +66,13 @@ async def seed_permissions(db: AsyncSession) -> None:
             "teaching.answer",
             "teaching.review",
             "points.adjust",
+            "billing.manage",
         ],
         "owner": [
             "teaching.answer",
             "teaching.review",
             "points.adjust",
+            "billing.manage",
         ],
     }
 

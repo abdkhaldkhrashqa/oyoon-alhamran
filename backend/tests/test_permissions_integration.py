@@ -235,7 +235,16 @@ def test_user_has_permission_integration(test_users):
                     assert await user_has_permission(
                         db, test_users["student"], permission
                     ) is False
+                # P13: Billing management permissions
+                for role_name in ("admin", "owner"):
+                    assert await user_has_permission(
+                        db, test_users[role_name], "billing.manage",
+                    ) is True
 
+                for role_name in ("student", "teacher", "no_role"):
+                    assert await user_has_permission(
+                        db, test_users[role_name], "billing.manage",
+                    ) is False
         finally:
             await engine.dispose()
 

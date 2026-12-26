@@ -10,6 +10,7 @@ from app.api.account import router as account_router
 from app.api.teacher_applications import router as teacher_applications_router
 from app.api.account_lifecycle import router as account_lifecycle_router
 from app.api.teaching import router as teaching_router
+from app.api.billing import router as billing_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,6 +29,7 @@ app.include_router(account_router)
 app.include_router(teacher_applications_router)
 app.include_router(account_lifecycle_router)
 app.include_router(teaching_router)
+app.include_router(billing_router)
 
 @app.get("/health")
 async def health_check():

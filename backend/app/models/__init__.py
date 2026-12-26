@@ -17,6 +17,11 @@ from app.models.user_consent import UserConsent
 from app.models.teacher_profile import TeacherProfile
 from app.models.teacher_application import TeacherApplication
 from app.models.teacher_application_history import TeacherApplicationHistory
+from app.models.plan import Plan
+from app.models.plan_translation import PlanTranslation
+from app.models.plan_limit import PlanLimit
+from app.models.subscription import Subscription
+
 
 __all__ = [
     "PointsLedger",
@@ -38,4 +43,8 @@ __all__ = [
     "TeacherProfile",
     "TeacherApplication",
     "TeacherApplicationHistory",
+    "Plan",
+    "PlanTranslation",
+    "PlanLimit",
+    "Subscription",
 ]
