@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     app_env: str = "development"
     debug: bool = False
     points_answer_accepted: int = Field(default=0, ge=0)
+
+    # AI provider. Disabled until a provider, key and model are all set.
+    ai_provider: str = "disabled"
+    ai_api_key: SecretStr | None = None
+    ai_model: str = ""
+    ai_max_output_tokens: int = Field(default=1500, ge=100, le=8000)
+    ai_timeout_seconds: float = Field(default=60, gt=0, le=240)
 
     # Local PostgreSQL
     database_url: str

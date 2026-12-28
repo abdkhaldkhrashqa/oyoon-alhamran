@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -11,6 +12,8 @@ from app.api.teacher_applications import router as teacher_applications_router
 from app.api.account_lifecycle import router as account_lifecycle_router
 from app.api.teaching import router as teaching_router
 from app.api.billing import router as billing_router
+from app.api.ai import router as ai_router
+from app.services.ai_provider import AIProviderError
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,6 +33,15 @@ app.include_router(teacher_applications_router)
 app.include_router(account_lifecycle_router)
 app.include_router(teaching_router)
 app.include_router(billing_router)
+app.include_router(ai_router)
+
+
+@app.exception_handler(AIProviderError)
+async def ai_provider_error_handler(request: Request, exc: AIProviderError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": {"code": exc.code, "message": exc.message}},
+    )
 
 @app.get("/health")
 async def health_check():

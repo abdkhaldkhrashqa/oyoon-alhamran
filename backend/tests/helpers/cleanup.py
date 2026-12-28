@@ -27,6 +27,7 @@ def register_cleanup(table: str, user_column: str) -> None:
 
 # Register parent tables before dependent tables.
 register_cleanup("billing.subscriptions", "user_id")
+register_cleanup("ai.ai_requests", "user_id")
 register_cleanup("identity.user_roles", "user_id")
 register_cleanup("identity.user_roles", "assigned_by_user_id")
 register_cleanup("identity.user_roles", "revoked_by_user_id")

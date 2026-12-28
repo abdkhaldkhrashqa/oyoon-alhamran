@@ -21,6 +21,7 @@ from app.models.plan import Plan
 from app.models.plan_translation import PlanTranslation
 from app.models.plan_limit import PlanLimit
 from app.models.subscription import Subscription
+from app.models.ai_request import AIRequest
 
 
 __all__ = [
@@ -47,4 +48,5 @@ __all__ = [
     "PlanTranslation",
     "PlanLimit",
     "Subscription",
+    "AIRequest",
 ]
