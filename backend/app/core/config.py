@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     ai_max_output_tokens: int = Field(default=1500, ge=100, le=8000)
     ai_timeout_seconds: float = Field(default=60, gt=0, le=240)
 
+    # Private files. Relative paths are resolved from backend/.
+    file_storage_dir: str = "var/private_files"
+    file_max_upload_bytes: int = Field(default=104_857_600, gt=0)
+
     # Local PostgreSQL
     database_url: str
 

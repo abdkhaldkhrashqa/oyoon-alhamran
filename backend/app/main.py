@@ -13,6 +13,7 @@ from app.api.account_lifecycle import router as account_lifecycle_router
 from app.api.teaching import router as teaching_router
 from app.api.billing import router as billing_router
 from app.api.ai import router as ai_router
+from app.api.files import router as files_router
 from app.services.ai_provider import AIProviderError
 
 @asynccontextmanager
@@ -34,6 +35,7 @@ app.include_router(account_lifecycle_router)
 app.include_router(teaching_router)
 app.include_router(billing_router)
 app.include_router(ai_router)
+app.include_router(files_router)
 
 
 @app.exception_handler(AIProviderError)

@@ -22,6 +22,7 @@ from app.models.plan_translation import PlanTranslation
 from app.models.plan_limit import PlanLimit
 from app.models.subscription import Subscription
 from app.models.ai_request import AIRequest
+from app.models.private_file import PrivateFile, PrivateFileEvent
 
 
 __all__ = [
@@ -49,4 +50,6 @@ __all__ = [
     "PlanLimit",
     "Subscription",
     "AIRequest",
+    "PrivateFile",
+    "PrivateFileEvent",
 ]
