@@ -1,5 +1,5 @@
 ﻿from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -174,7 +174,7 @@ async def cancel_deletion_request(
     request_id: UUID,
 ) -> AccountDeletionRequest:
     async with _atomic(db):
-        await _get_user(db, user_id, lock=True)
+        user = await _get_user(db, user_id, lock=True)
 
         result = await db.execute(
             select(AccountDeletionRequest)
@@ -193,21 +193,52 @@ async def cancel_deletion_request(
                 detail="Deletion request not found.",
             )
 
-        if request.status != "pending":
+        now = datetime.now(timezone.utc)
+
+        if request.status not in {"pending", "processing"}:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Only pending deletion requests can be cancelled.",
+                detail="This deletion request cannot be cancelled.",
+            )
+
+        if request.status == "processing":
+            if request.scheduled_for is None or now >= request.scheduled_for:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="The deletion grace period has expired.",
+                )
+
+            if user.account_status != "pending_deletion":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="The account is not awaiting deletion.",
+                )
+
+            user.account_status = "active"
+
+            _add_status_history(
+                db=db,
+                user_id=user_id,
+                old_status="pending_deletion",
+                new_status="active",
+                actor_user_id=user_id,
+                reason_code="deletion_cancelled",
+                details="The user cancelled the deletion request.",
+            )
+
+        elif user.account_status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The account is not in a cancellable state.",
             )
 
         request.status = "cancelled"
-        request.cancelled_at = datetime.now(timezone.utc)
+        request.cancelled_at = now
 
         await db.flush()
         await db.refresh(request)
 
     return request
-
-
 async def admin_get_account_status(
     db: AsyncSession,
     actor_user_id: UUID,
@@ -364,12 +395,16 @@ async def admin_process_deletion_request(
                 detail="The account is not active.",
             )
 
+        now = datetime.now(timezone.utc)
+
         user.account_status = "pending_deletion"
         request.status = "processing"
+        request.scheduled_for = now + timedelta(days=30)
         request.decision_by_user_id = actor_user_id
         request.decision_reason_code = reason_code
         request.decision_details = details
-        request.decided_at = datetime.now(timezone.utc)
+        request.decided_at = now
+
 
         _add_status_history(
             db=db,

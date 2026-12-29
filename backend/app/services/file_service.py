@@ -7,6 +7,10 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from uuid import UUID
 
+from app.models.user import User
+from app.models.account_deletion_request import AccountDeletionRequest
+from app.models.account_status_history import AccountStatusHistory
+
 from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -275,21 +279,33 @@ async def _purge(db: AsyncSession, storage: FileStorage, record: PrivateFile) ->
 
 
 async def purge_deleted_files(
-    db: AsyncSession, storage: FileStorage, limit: int = 500
+    db: AsyncSession,
+    storage: FileStorage,
+    limit: int = 500,
+    owner_user_id: UUID | None = None,
 ) -> tuple[int, int]:
-    """Retry removal of deleted files. Returns (purged, still failing)."""
-    result = await db.execute(
+    """Retry removal of deleted files, optionally for one owner."""
+    query = (
         select(PrivateFile)
-        .where(PrivateFile.deleted_at.is_not(None), PrivateFile.purged_at.is_(None))
+        .where(
+            PrivateFile.deleted_at.is_not(None),
+            PrivateFile.purged_at.is_(None),
+        )
         .order_by(PrivateFile.deleted_at)
         .limit(limit)
     )
+
+    if owner_user_id is not None:
+        query = query.where(PrivateFile.owner_user_id == owner_user_id)
+
+    result = await db.execute(query)
     records = list(result.scalars().all())
+
     purged = 0
     for record in records:
         purged += await _purge(db, storage, record)
-    return purged, len(records) - purged
 
+    return purged, len(records) - purged
 
 async def get_usage(db: AsyncSession, user_id: UUID) -> dict:
     limits = await _limits(db, user_id)
@@ -316,3 +332,166 @@ async def get_usage(db: AsyncSession, user_id: UUID) -> dict:
         "stored_files": stored_files,
         "stored_bytes": int(stored_bytes),
     }
+async def process_due_account_deletions(
+    db: AsyncSession,
+    storage: FileStorage,
+    limit: int = 100,
+) -> tuple[int, int]:
+    """Process expired account deletion requests.
+
+    Returns (completed_accounts, accounts_waiting_for_file_purge).
+    """
+    now = datetime.now(timezone.utc)
+
+    candidates_result = await db.execute(
+        select(
+            AccountDeletionRequest.id,
+            AccountDeletionRequest.user_id,
+        )
+        .where(
+            AccountDeletionRequest.status == "processing",
+            AccountDeletionRequest.scheduled_for <= now,
+        )
+        .order_by(AccountDeletionRequest.scheduled_for)
+        .limit(limit)
+    )
+
+    candidates = list(candidates_result.all())
+    completed = 0
+    waiting = 0
+
+    for request_id, user_id in candidates:
+        # Lock the user first to match the cancellation lock order.
+        user_result = await db.execute(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+        )
+        user = user_result.scalar_one_or_none()
+
+        if user is None:
+            logger.error("User %s for deletion request %s not found.", user_id, request_id)
+            waiting += 1
+            continue
+
+        request_result = await db.execute(
+            select(AccountDeletionRequest)
+            .where(
+                AccountDeletionRequest.id == request_id,
+                AccountDeletionRequest.user_id == user_id,
+                AccountDeletionRequest.status == "processing",
+                AccountDeletionRequest.scheduled_for <= now,
+            )
+            .with_for_update(skip_locked=True)
+        )
+        request = request_result.scalar_one_or_none()
+
+        if request is None:
+            await db.rollback()
+            continue
+
+        actor_user_id = request.decision_by_user_id
+
+        if actor_user_id is None:
+            logger.error("Deletion request %s has no decision actor.", request_id)
+            await db.rollback()
+            waiting += 1
+            continue
+
+        if user.account_status != "pending_deletion":
+            logger.error(
+                "User %s has unexpected status %s.",
+                user_id,
+                user.account_status,
+            )
+            await db.rollback()
+            waiting += 1
+            continue
+
+        files_result = await db.execute(
+            select(PrivateFile)
+            .where(
+                PrivateFile.owner_user_id == user_id,
+                PrivateFile.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+
+        active_files = list(files_result.scalars().all())
+
+        for record in active_files:
+            record.deleted_at = now
+            db.add(
+                PrivateFileEvent(
+                    file_id=record.id,
+                    actor_user_id=actor_user_id,
+                    action="deleted",
+                )
+            )
+
+        # Persist logical deletion before attempting physical removal.
+        await db.commit()
+
+        _, failed = await purge_deleted_files(
+            db,
+            storage,
+            owner_user_id=user_id,
+        )
+
+        remaining_result = await db.execute(
+            select(func.count())
+            .select_from(PrivateFile)
+            .where(
+                PrivateFile.owner_user_id == user_id,
+                PrivateFile.purged_at.is_(None),
+            )
+        )
+        remaining = remaining_result.scalar_one()
+
+        if failed or remaining:
+            waiting += 1
+            continue
+
+        final_user_result = await db.execute(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+        )
+        final_user = final_user_result.scalar_one_or_none()
+
+        final_request_result = await db.execute(
+            select(AccountDeletionRequest)
+            .where(AccountDeletionRequest.id == request_id)
+            .with_for_update()
+        )
+        final_request = final_request_result.scalar_one_or_none()
+
+        if (
+            final_user is None
+            or final_request is None
+            or final_user.account_status != "pending_deletion"
+            or final_request.status != "processing"
+        ):
+            await db.rollback()
+            waiting += 1
+            continue
+
+        final_user.account_status = "deleted"
+        final_request.status = "completed"
+        final_request.completed_at = datetime.now(timezone.utc)
+
+        db.add(
+            AccountStatusHistory(
+                user_id=user_id,
+                old_status="pending_deletion",
+                new_status="deleted",
+                actor_user_id=actor_user_id,
+                reason_code="account_deletion_completed",
+                details="Account deletion completed after the grace period.",
+            )
+        )
+
+        await db.commit()
+        completed += 1
+
+    return completed, waiting

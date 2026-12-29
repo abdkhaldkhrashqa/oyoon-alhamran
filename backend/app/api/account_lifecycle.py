@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_active_user
+from app.core.security import get_active_user, get_authenticated_user
 from app.db.session import get_db
 from app.schemas.account_lifecycle import (
     AccountStatusResponse,
@@ -93,7 +93,7 @@ async def get_my_deletion_requests(
 )
 async def cancel_my_deletion_request(
     request_id: UUID,
-    current_user: dict = Depends(get_active_user),
+    current_user: dict = Depends(get_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     return await service.cancel_deletion_request(

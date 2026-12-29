@@ -55,14 +55,14 @@ def get_current_user(
         )
 
 
-async def get_active_user(
+async def get_authenticated_user(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-
+    """Resolve the authenticated identity to a local application user."""
     try:
         auth_user_id = UUID(current_user["auth_user_id"])
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, KeyError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid user identity",
@@ -73,40 +73,49 @@ async def get_active_user(
         auth_user_id=auth_user_id,
     )
 
-    if user.account_status != "active":
+    return {
+        "id": str(user.id),
+        "email": current_user.get("email"),
+        "account_status": user.account_status,
+    }
+
+
+async def get_active_user(
+    current_user: dict = Depends(get_authenticated_user),
+) -> dict:
+    """Require an authenticated user with an active account."""
+    if current_user["account_status"] != "active":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is not active.",
         )
 
-    return {
-           "id": str(user.id),
-           "email": current_user.get("email"),
-           "account_status": user.account_status,
-       }
+    return current_user
+async def _check_user_role(
+    db: AsyncSession,
+    user_id: UUID,
+    role_name: str,
+) -> bool:
+    result = await db.execute(
+        select(UserRole.id)
+        .join(Role, UserRole.role_id == Role.id)
+        .where(
+            UserRole.user_id == user_id,
+            Role.name == role_name,
+            UserRole.revoked_at.is_(None),
+        )
+    )
+    return result.scalar_one_or_none() is not None
 
 
-def require_role(required_role: str):
-
+def require_role(role_name: str):
     async def role_checker(
         current_user: dict = Depends(get_active_user),
         db: AsyncSession = Depends(get_db),
     ) -> dict:
+        user_id = UUID(current_user["id"])
 
-        statement = (
-            select(UserRole.id)
-            .join(Role, UserRole.role_id == Role.id)
-            .where(
-                UserRole.user_id == UUID(current_user["id"]),
-                Role.name == required_role,
-                UserRole.revoked_at.is_(None),
-            )
-            .limit(1)
-        )
-
-        result = await db.execute(statement)
-
-        if result.scalar_one_or_none() is None:
+        if not await _check_user_role(db, user_id, role_name):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to access this resource.",
@@ -116,23 +125,24 @@ def require_role(required_role: str):
 
     return role_checker
 
-def require_permission(required_permission: str):
 
+def require_permission(permission_name: str):
     async def permission_checker(
         current_user: dict = Depends(get_active_user),
         db: AsyncSession = Depends(get_db),
     ) -> dict:
+        user_id = UUID(current_user["id"])
 
-        has_permission = await user_has_permission(
+        allowed = await user_has_permission(
             db=db,
-            user_id=UUID(current_user["id"]),
-            permission_name=required_permission,
+            user_id=user_id,
+            permission_name=permission_name,
         )
 
-        if not has_permission:
+        if not allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to access this resource.",
+                detail="You do not have the required permission.",
             )
 
         return current_user

@@ -7,6 +7,15 @@ import pytest_asyncio
 from sqlalchemy import insert, select, text
 from sqlalchemy.exc import IntegrityError
 
+from sqlalchemy import update
+
+from app.models.account_deletion_request import AccountDeletionRequest
+from app.models.account_status_history import AccountStatusHistory
+from app.models.user import User
+from app.services.file_service import (
+    process_due_account_deletions,
+    purge_deleted_files,
+)
 from app.core.config import settings
 from app.main import app
 from app.models.private_file import PrivateFile, PrivateFileEvent
@@ -350,6 +359,45 @@ async def test_failed_removal_can_be_purged_later(files, storage, db_session):
     assert stored(storage) == []
 
 
+async def test_purge_retry_succeeds_when_database_commit_fails(
+    files, storage, db_session, monkeypatch
+):
+    client, user = files
+    file_id = (await upload(client)).json()["id"]
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    real_commit = AsyncSession.commit
+
+    async def commit(session):
+        if any(
+            isinstance(record, PrivateFile) and record.purged_at is not None
+            for record in session.dirty
+        ):
+            raise RuntimeError("purge commit failed")
+        await real_commit(session)
+
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+
+    with pytest.raises(RuntimeError, match="purge commit failed"):
+        await client.delete(f"/v1/files/{file_id}")
+
+    monkeypatch.undo()
+    await db_session.rollback()
+
+    assert stored(storage) == []
+
+    (record,) = await rows(db_session, user)
+    assert record.deleted_at is not None
+    assert record.purged_at is None
+
+    assert await purge_deleted_files(db_session, storage) == (1, 0)
+
+    (record,) = await rows(db_session, user)
+    assert record.purged_at is not None
+    assert stored(storage) == []
+
+
 async def test_publish_failure_leaves_nothing(files, storage, db_session):
     client, user = files
     storage.fail_publish = True
@@ -453,3 +501,182 @@ async def test_application_role_privileges(admin_conn):
     await assert_table_privileges(
         admin_conn, "oyoon_app", "files.private_file_events", {"SELECT", "INSERT"}
     )
+
+
+async def prepare_due_deletion(api_client, make_user, db_session):
+    admin = await make_user(["admin"])
+    applicant = await make_user(["student"])
+    return admin, applicant
+
+
+async def approve_due_deletion(api_client, admin, applicant, db_session):
+    await api_client.as_user(applicant)
+
+    create_response = await api_client.post(
+        "/account/deletion-requests"
+    )
+    assert create_response.status_code == 201
+    request_id = uuid.UUID(create_response.json()["id"])
+
+    await api_client.as_user(admin)
+
+    process_response = await api_client.post(
+        f"/admin/account-deletion-requests/{request_id}/process",
+        json={
+            "reason_code": "deletion_approved",
+            "details": "Approved for deletion testing",
+        },
+    )
+    assert process_response.status_code == 200
+
+    await db_session.execute(
+        update(AccountDeletionRequest)
+        .where(AccountDeletionRequest.id == request_id)
+        .values(
+            scheduled_for=datetime.now(timezone.utc) - timedelta(days=1)
+        )
+    )
+    await db_session.commit()
+
+    return request_id
+
+
+@pytest.mark.asyncio
+async def test_due_account_deletion_purges_only_owner_files(
+    api_client,
+    make_user,
+    db_session,
+    storage,
+):
+    admin, applicant = await prepare_due_deletion(
+        api_client, make_user, db_session
+    )
+    other_user = await make_user(["student"])
+
+    await api_client.as_user(applicant)
+    applicant_upload = await upload(api_client, content=pdf("applicant"))
+    assert applicant_upload.status_code == 201
+
+    await api_client.as_user(other_user)
+    other_upload = await upload(api_client, content=pdf("other"))
+    assert other_upload.status_code == 201
+
+    await approve_due_deletion(
+        api_client, admin, applicant, db_session
+    )
+
+    completed, waiting = await process_due_account_deletions(
+        db_session, storage
+    )
+
+    assert (completed, waiting) == (1, 0)
+
+    db_session.expire_all()
+
+    applicant_record = await db_session.get(
+        PrivateFile, uuid.UUID(applicant_upload.json()["id"])
+    )
+    other_record = await db_session.get(
+        PrivateFile, uuid.UUID(other_upload.json()["id"])
+    )
+    applicant_user = await db_session.get(User, applicant.id)
+
+    request_result = await db_session.execute(
+        select(AccountDeletionRequest).where(
+            AccountDeletionRequest.user_id == applicant.id
+        )
+    )
+    request = request_result.scalar_one()
+
+    history_result = await db_session.execute(
+        select(AccountStatusHistory).where(
+            AccountStatusHistory.user_id == applicant.id,
+            AccountStatusHistory.new_status == "deleted",
+        )
+    )
+
+    assert applicant_user.account_status == "deleted"
+    assert request.status == "completed"
+    assert request.completed_at is not None
+    assert applicant_record.deleted_at is not None
+    assert applicant_record.purged_at is not None
+
+    assert other_record.deleted_at is None
+    assert other_record.purged_at is None
+    assert len(stored(storage)) == 1
+
+    assert history_result.scalar_one_or_none() is not None
+
+
+@pytest.mark.asyncio
+async def test_due_account_deletion_waits_and_retries_failed_file_purge(
+    api_client,
+    make_user,
+    db_session,
+    storage,
+):
+    admin, applicant = await prepare_due_deletion(
+        api_client, make_user, db_session
+    )
+
+    await api_client.as_user(applicant)
+    response = await upload(api_client, content=pdf("retry"))
+    assert response.status_code == 201
+
+    file_id = uuid.UUID(response.json()["id"])
+
+    await approve_due_deletion(
+        api_client, admin, applicant, db_session
+    )
+
+    storage.fail_delete = True
+
+    completed, waiting = await process_due_account_deletions(
+        db_session, storage
+    )
+
+    assert (completed, waiting) == (0, 1)
+
+    db_session.expire_all()
+
+    user = await db_session.get(User, applicant.id)
+    record = await db_session.get(PrivateFile, file_id)
+
+    request_result = await db_session.execute(
+        select(AccountDeletionRequest).where(
+            AccountDeletionRequest.user_id == applicant.id
+        )
+    )
+    request = request_result.scalar_one()
+
+    assert user.account_status == "pending_deletion"
+    assert request.status == "processing"
+    assert record.deleted_at is not None
+    assert record.purged_at is None
+    assert len(stored(storage)) == 1
+
+    storage.fail_delete = False
+
+    completed, waiting = await process_due_account_deletions(
+        db_session, storage
+    )
+
+    assert (completed, waiting) == (1, 0)
+
+    db_session.expire_all()
+
+    user = await db_session.get(User, applicant.id)
+    record = await db_session.get(PrivateFile, file_id)
+
+    request_result = await db_session.execute(
+        select(AccountDeletionRequest).where(
+            AccountDeletionRequest.user_id == applicant.id
+        )
+    )
+    request = request_result.scalar_one()
+
+    assert user.account_status == "deleted"
+    assert request.status == "completed"
+    assert request.completed_at is not None
+    assert record.purged_at is not None
+    assert not stored(storage)
