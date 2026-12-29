@@ -1,6 +1,6 @@
-from functools import lru_cache
+﻿from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     app_name: str = "OYOON ALHAMRAN"
     app_env: str = "development"
     debug: bool = False
+    cors_origins: list[str] = Field(default_factory=list)
+
     points_answer_accepted: int = Field(default=0, ge=0)
 
     # AI provider. Disabled until a provider, key and model are all set.
@@ -34,6 +36,22 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_production_settings(self):
+        if self.app_env.strip().lower() == "production" and self.debug:
+            raise ValueError("DEBUG must be false in production")
+
+        self.cors_origins = [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins
+            if origin.strip()
+        ]
+
+        if "*" in self.cors_origins:
+            raise ValueError("Wildcard CORS origins are not allowed")
+
+        return self
 
 
 @lru_cache

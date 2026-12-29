@@ -15,6 +15,7 @@ from app.api.billing import router as billing_router
 from app.api.ai import router as ai_router
 from app.api.files import router as files_router
 from app.services.ai_provider import AIProviderError
+from fastapi.middleware.cors import CORSMiddleware
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,7 +28,17 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.debug,
     lifespan=lifespan,
+
 )
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
 
 app.include_router(account_router)
 app.include_router(teacher_applications_router)
