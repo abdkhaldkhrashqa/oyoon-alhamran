@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { getMyProfile } from "@/lib/api";
+import { getMyProfile, getMyPoints } from "@/lib/api";
 
 type DashboardProfile = {
   email: string | null;
@@ -20,9 +20,23 @@ type DashboardProfile = {
   permissions: string[];
 };
 
+type PointsData = {
+  label: "points";
+  balance: number;
+  entries: {
+    id: string;
+    delta: number;
+    reason_code: string;
+    note: string | null;
+    created_at: string;
+  }[];
+};
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<DashboardProfile | null>(null);
+const [points, setPoints] = useState<PointsData | null>(null);
+const [pointsError, setPointsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -42,6 +56,18 @@ export default function DashboardPage() {
         }
 
         const profile = await getMyProfile(session.access_token);
+             setUser(profile);
+
+             try {
+               const pointsData = await getMyPoints(session.access_token);
+               setPoints(pointsData);
+             } catch (pointsErr) {
+               setPointsError(
+                 pointsErr instanceof Error
+                   ? pointsErr.message
+                   : "تعذر تحميل رصيد النقاط."
+                 );
+             }
         setUser(profile);
       } catch (err) {
         setError(
@@ -199,8 +225,83 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
+                 <div className="grid gap-6 lg:grid-cols-2">
+                 <div className="rounded-3xl border border-[#35c9b8]/20 bg-gradient-to-l from-[#103b4b] to-[#0b1d32] p-7">
+  <div className="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <p className="text-sm text-white/55">
+        رصيدك من نقاط OYOON
+      </p>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-5xl font-bold text-[#45d6c5]">
+          {points ? points.balance.toLocaleString("en-US") : "—"}
+        </span>
+        <span className="text-sm text-white/55">نقطة</span>
+      </div>
+    </div>
+
+    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#35c9b8]/15 text-3xl text-[#45d6c5]">
+      ✧
+    </div>
+  </div>
+
+  {pointsError && (
+    <p className="mt-4 text-sm text-red-300">
+      تعذر تحميل النقاط: {pointsError}
+    </p>
+  )}
+
+  <div className="mt-7 border-t border-white/10 pt-5">
+    <h3 className="mb-4 font-semibold">آخر حركات النقاط</h3>
+
+    {!points && !pointsError && (
+      <p className="text-sm text-white/45">
+        جارٍ تحميل سجل النقاط...
+      </p>
+    )}
+
+    {points && points.entries.length === 0 && (
+      <p className="text-sm text-white/45">
+        لا توجد حركات نقاط مسجلة حتى الآن.
+      </p>
+    )}
+
+    {points && points.entries.length > 0 && (
+      <div className="space-y-3">
+        {points.entries.slice(0, 5).map((entry) => (
+          <div
+            key={entry.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3"
+          >
+            <div>
+              <p className="text-sm font-medium">
+                {entry.note || entry.reason_code}
+              </p>
+
+              <p className="mt-1 text-xs text-white/40" dir="ltr">
+                {new Date(entry.created_at).toLocaleDateString("ar")}
+              </p>
+            </div>
+
+            <span
+              className={`font-bold ${
+                entry.delta > 0
+                  ? "text-[#45d6c5]"
+                  : "text-red-300"
+              }`}
+              dir="ltr"
+            >
+              {entry.delta > 0 ? "+" : ""}
+              {entry.delta}
+            </span>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>
+
             <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-7">
               <h2 className="mb-6 text-lg font-bold">معلومات الحساب</h2>
               <div className="space-y-5">
