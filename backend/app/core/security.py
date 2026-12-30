@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.jwt import verify_access_token
 from app.db.session import get_db
 from app.services.user_service import get_or_create_user
+from app.services.user_bootstrap_service import bootstrap_user_account
 
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -82,15 +83,22 @@ async def get_authenticated_user(
 
 async def get_active_user(
     current_user: dict = Depends(get_authenticated_user),
-) -> dict:
-    """Require an authenticated user with an active account."""
+    db: AsyncSession = Depends(get_db),
+):
     if current_user["account_status"] != "active":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is not active.",
         )
 
+    await bootstrap_user_account(
+        db,
+        UUID(current_user["id"]),
+    )
+
     return current_user
+
+
 async def _check_user_role(
     db: AsyncSession,
     user_id: UUID,

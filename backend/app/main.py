@@ -2,11 +2,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.core.config import settings
 from app.core.security import get_active_user, require_role
-from app.db.session import engine
+from app.db.session import engine, get_db
+from app.models.role import Role
+from app.models.user_role import UserRole
+from app.models.role_permission import RolePermission
+from app.models.permission import Permission
+from app.services.profile_service import get_user_profile
 from app.api.account import router as account_router
 from app.api.teacher_applications import router as teacher_applications_router
 from app.api.account_lifecycle import router as account_lifecycle_router
@@ -74,6 +79,83 @@ async def database_health_check():
         "status": "healthy",
         "database": "connected",
         "test": value,
+    }
+
+
+@app.get("/v1/me")
+async def get_my_profile_and_permissions(
+    current_user: dict = Depends(get_active_user),
+    db=Depends(get_db),
+):
+    from uuid import UUID
+
+    user_id = UUID(current_user["id"])
+
+    profile = await get_user_profile(db, user_id)
+
+    if profile is None:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "User profile initialization failed."},
+        )
+
+    roles_result = await db.execute(
+        select(Role.name)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .where(
+            UserRole.user_id == user_id,
+            UserRole.revoked_at.is_(None),
+        )
+        .order_by(Role.name)
+    )
+    roles = list(roles_result.scalars().all())
+
+    permissions_result = await db.execute(
+        select(Permission.name)
+        .select_from(UserRole)
+        .join(
+            RolePermission,
+            RolePermission.role_id == UserRole.role_id,
+        )
+        .join(
+            Permission,
+            Permission.id == RolePermission.permission_id,
+        )
+        .where(
+            UserRole.user_id == user_id,
+            UserRole.revoked_at.is_(None),
+        )
+        .distinct()
+        .order_by(Permission.name)
+    )
+    permissions = list(permissions_result.scalars().all())
+
+    return {
+        "id": current_user["id"],
+        "email": current_user.get("email"),
+        "account_status": current_user["account_status"],
+        "profile": {
+            "user_id": str(profile.user_id),
+            "username": profile.username,
+            "display_name": profile.display_name,
+            "preferred_language": profile.preferred_language,
+            "timezone": profile.timezone,
+            "avatar_key": profile.avatar_key,
+            "username_changed_at": (
+                profile.username_changed_at.isoformat()
+                if profile.username_changed_at else None
+            ),
+            "created_at": (
+                profile.created_at.isoformat()
+                if profile.created_at else None
+            ),
+            "updated_at": (
+                profile.updated_at.isoformat()
+                if profile.updated_at else None
+            ),
+        },
+        "roles": roles,
+        "permissions": permissions,
     }
 
 
