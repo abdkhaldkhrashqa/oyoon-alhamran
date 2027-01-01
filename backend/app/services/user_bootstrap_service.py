@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.models.student_profile import StudentProfile
 from app.models.role import Role
 from app.models.user import User
 from app.models.user_profile import UserProfile
@@ -69,5 +69,33 @@ async def bootstrap_user_account(
                 role_id=student_role_id,
             )
         )
+       # Ensure student profile exists for active student accounts.
+    student_role_result = await db.execute(
+        select(UserRole.id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(
+            UserRole.user_id == user_id,
+            UserRole.revoked_at.is_(None),
+            Role.name == "student",
+        )
+        .limit(1)
+    )
+
+    has_student_role = student_role_result.scalar_one_or_none()
+
+    if has_student_role is not None:
+        student_profile_result = await db.execute(
+            select(StudentProfile.id).where(
+                StudentProfile.user_id == user_id
+            )
+        )
+
+        if student_profile_result.scalar_one_or_none() is None:
+            db.add(
+                StudentProfile(
+                    user_id=user_id,
+                )
+            )
+
 
     await db.commit()

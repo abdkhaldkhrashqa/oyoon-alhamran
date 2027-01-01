@@ -1,4 +1,4 @@
-from app.models.user import User
+﻿from app.models.user import User
 from app.models.language import Language
 from app.models.points_ledger import PointsLedger
 from app.models.answer_rating import AnswerRating
@@ -23,7 +23,16 @@ from app.models.plan_limit import PlanLimit
 from app.models.subscription import Subscription
 from app.models.ai_request import AIRequest
 from app.models.private_file import PrivateFile, PrivateFileEvent
-
+from app.models.student_profile import StudentProfile
+from app.models.curriculum import Curriculum
+from app.models.grade import Grade
+from app.models.track import Track
+from app.models.subject import Subject
+from app.models.grade_subject import GradeSubject
+from app.models.track_subject import TrackSubject
+from app.models.student_subject import StudentSubject
+from app.models.track_exam_subject_group import TrackExamSubjectGroup
+from app.models.track_exam_subject import TrackExamSubject
 
 __all__ = [
     "PointsLedger",
@@ -50,6 +59,16 @@ __all__ = [
     "PlanLimit",
     "Subscription",
     "AIRequest",
+    "Curriculum",
+    "Grade",
+    "Track",
+    "Subject",
+    "GradeSubject",
+    "TrackSubject",
+    "TrackExamSubjectGroup",
+    "TrackExamSubject",
+    "StudentSubject",
     "PrivateFile",
     "PrivateFileEvent",
+    "StudentProfile",
 ]

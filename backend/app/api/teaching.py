@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.models.language import Language
 
 from app.core.security import get_active_user
 from app.db.session import get_db
@@ -50,7 +52,26 @@ router = APIRouter(prefix="/v1", tags=["Teaching"])
 def get_user_id(current_user: dict) -> UUID:
     return UUID(str(current_user["id"]))
 
+@router.get("/languages")
+async def read_enabled_languages(
+    current_user: dict = Depends(get_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Language)
+        .where(Language.enabled.is_(True))
+        .order_by(Language.name.asc())
+    )
 
+    languages = result.scalars().all()
+
+    return [
+        {
+            "code": language.code,
+            "name": language.name,
+        }
+        for language in languages
+    ]
 # Student question endpoints
 
 @router.post(
