@@ -167,15 +167,49 @@ const [pointsError, setPointsError] = useState("");
             <div className="rounded-xl bg-[#35c9b8]/10 px-4 py-3 font-medium text-[#45d6c5]">
               ◈ نظرة عامة
             </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/45">
-              ▤ دوراتي التعليمية
-            </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/45">
-              ◷ تقدمي الدراسي
-            </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/45">
+            <Link
+              href="/dashboard/academic"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              ◫ الملف الأكاديمي
+            </Link>
+            <Link
+              href="/dashboard/library"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              ▤ المكتبة التعليمية
+            </Link>
+            <Link
+              href="/dashboard/learning"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              ◉ مساحة التعلم والأسئلة
+            </Link>
+            <Link
+              href="/dashboard/study"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              ▣ مساحة الدراسة
+            </Link>
+            <Link
+              href="/dashboard/progress"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              🏆 التقدم والإنجازات
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
               ⚙ إعدادات الحساب
-            </div>
+            </Link>
+            <Link
+              href="/dashboard/consent"
+              className="block rounded-xl px-4 py-3 text-sm text-white/70 transition hover:bg-[#35c9b8]/10 hover:text-[#45d6c5]"
+            >
+              ◈ الموافقات وولي الأمر
+            </Link>
+
           </nav>
 
           <div className="mt-8 rounded-2xl border border-white/10 bg-[#0b1d32] p-4">
@@ -203,6 +237,23 @@ const [pointsError, setPointsError] = useState("");
             <div className="pointer-events-none absolute -left-12 -top-20 h-64 w-64 rounded-full bg-[#35c9b8]/10 blur-3xl" />
           </div>
 
+          <Link
+            href="/dashboard/academic"
+            className="group flex flex-col justify-between gap-5 rounded-3xl border border-[#35c9b8]/25 bg-gradient-to-l from-[#103b4b] to-[#0b1d32] p-7 transition duration-300 hover:-translate-y-1 hover:border-[#45d6c5]/60 hover:shadow-[0_12px_40px_rgba(53,201,184,0.10)] sm:flex-row sm:items-center"
+          >
+            <div>
+              <div className="mb-3 flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#35c9b8]/15 text-2xl text-[#45d6c5]">◫</span>
+                <span className="text-lg font-bold text-white">ملفك الأكاديمي</span>
+              </div>
+              <p className="text-sm leading-7 text-white/60">
+                أضف صفك ومسارك وموادك الدراسية حتى نجهّز لك تجربة تعليمية تناسب احتياجاتك.
+              </p>
+            </div>
+            <span className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-[#35c9b8] px-6 py-3 text-sm font-bold text-[#071426] transition group-hover:bg-[#45d6c5] sm:self-center">
+              عرض الملف الأكاديمي <span>←</span>
+            </span>
+          </Link>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-6">
               <p className="text-sm text-white/45">الدور الحالي</p>
@@ -358,3 +409,10 @@ const [pointsError, setPointsError] = useState("");
     </main>
   );
 }
+
+
+
+
+
+
+

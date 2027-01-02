@@ -93,7 +93,7 @@ export default function Home() {
   return (
     <main dir={t.dir} className="site-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="OYOON home">
+        <a className="brand" href="#home" aria-label="OYOON home">
           <span className="brand-symbol">O</span>
           <span className="brand-name">OYOON<span className="brand-dot">.</span></span>
         </a>
@@ -113,8 +113,8 @@ export default function Home() {
           >
             {language === "ar" ? "EN" : "ع"}
           </button>
-          <a className="login-link" href="#login">{t.login}</a>
-          <a className="button button-small" href="#discover">{t.start}</a>
+          <a className="login-link" href="/login">{t.login}</a>
+          <a className="button button-small" href="/signup">{t.start}</a>
         </div>
       </header>
 
@@ -198,7 +198,7 @@ export default function Home() {
         </div>
 
         <div className="pathway-grid">
-          <a className="pathway-card student-card" id="students" href="#login">
+          <a className="pathway-card student-card" id="students" href="/signup">
             <div className="pathway-top">
               <span className="card-label">01 / STUDENT</span>
               <span className="card-arrow">↗</span>
@@ -209,7 +209,7 @@ export default function Home() {
             <span className="card-bottom-label">EXPLORE YOUR PATH</span>
           </a>
 
-          <a className="pathway-card teacher-card" id="teachers" href="#login">
+          <div className="pathway-card teacher-card" id="teachers">
             <div className="pathway-top">
               <span className="card-label">02 / EDUCATOR</span>
               <span className="card-arrow">↗</span>
@@ -218,7 +218,7 @@ export default function Home() {
             <h3>{t.teachers}</h3>
             <p>{t.teachersDesc}</p>
             <span className="card-bottom-label">INSPIRE THE FUTURE</span>
-          </a>
+          </div>
         </div>
       </section>
 
@@ -246,7 +246,7 @@ export default function Home() {
         <div className="closing-glow" />
         <span className="section-eyebrow">OYOON — BEYOND LEARNING</span>
         <h2>{t.footer}</h2>
-        <a href="#home" className="button">{t.start} <span className="button-arrow">↗</span></a>
+        <a href="/signup" className="button">{t.start} <span className="button-arrow">↗</span></a>
       </section>
 
       <footer className="footer">
@@ -260,3 +260,4 @@ export default function Home() {
     </main>
   );
 }
+

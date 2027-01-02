@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+﻿from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -19,6 +19,7 @@ from app.api.teaching import router as teaching_router
 from app.api.billing import router as billing_router
 from app.api.ai import router as ai_router
 from app.api.files import router as files_router
+from app.api.academic import router as academic_router
 from app.services.ai_provider import AIProviderError
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -52,6 +53,7 @@ app.include_router(teaching_router)
 app.include_router(billing_router)
 app.include_router(ai_router)
 app.include_router(files_router)
+app.include_router(academic_router)
 
 
 @app.exception_handler(AIProviderError)
@@ -178,3 +180,4 @@ async def owner_access_check(
         "role": "owner",
         "user_id": current_user["id"],
     }
+
