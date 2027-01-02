@@ -42,7 +42,7 @@ export default function LoginPage() {
         }`
       );
 
-      router.replace(profile.roles?.includes("student") ? "/dashboard" : "/");
+      router.replace(profile.roles?.includes("student") ? "/dashboard" : profile.roles?.includes("teacher") ? "/teacher/dashboard" : "/");
       router.refresh();
     } catch (err) {
       setError(
@@ -138,4 +138,5 @@ export default function LoginPage() {
     </main>
   );
 }
+
 

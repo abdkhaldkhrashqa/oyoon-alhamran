@@ -341,3 +341,128 @@ export async function saveMyAcademicProfile(
 
   return response.json();
 }
+
+
+export type TeacherQuestion = {
+  id: string;
+  subject_label: string;
+  language_code: string;
+  body: string;
+  status: "open" | "answered" | "closed";
+  created_at: string;
+};
+
+export type TeacherAnswer = {
+  id: string;
+  question_id: string;
+  teacher_user_id: string;
+  body: string;
+  external_video_url: string | null;
+  status: "submitted" | "accepted" | "rejected" | "withdrawn";
+  reviewed_by_user_id: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+};
+
+export async function getOpenTeacherQuestions(
+  accessToken: string,
+  filters?: {
+    language_code?: string;
+    subject_contains?: string;
+  }
+): Promise<TeacherQuestion[]> {
+  const params = new URLSearchParams();
+
+  if (filters?.language_code) {
+    params.set("language_code", filters.language_code);
+  }
+  if (filters?.subject_contains) {
+    params.set("subject_contains", filters.subject_contains);
+  }
+
+  const query = params.toString();
+  const response = await fetch(
+    `${API_URL}/v1/teacher/questions${query ? `?${query}` : ""}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to load open questions: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function submitTeacherAnswer(
+  accessToken: string,
+  questionId: string,
+  data: {
+    body: string;
+    external_video_url?: string | null;
+  }
+): Promise<TeacherAnswer> {
+  const response = await fetch(
+    `${API_URL}/v1/teacher/questions/${questionId}/answers`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to submit answer: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function getMyTeacherAnswers(
+  accessToken: string,
+  status?: TeacherAnswer["status"]
+): Promise<TeacherAnswer[]> {
+  const params = new URLSearchParams();
+
+  if (status) params.set("status", status);
+
+  const query = params.toString();
+  const response = await fetch(
+    `${API_URL}/v1/teacher/answers${query ? `?${query}` : ""}`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to load teacher answers: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function withdrawTeacherAnswer(
+  accessToken: string,
+  answerId: string
+): Promise<TeacherAnswer> {
+  const response = await fetch(
+    `${API_URL}/v1/teacher/answers/${answerId}/withdraw`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to withdraw answer: ${response.status}`);
+  }
+
+  return response.json();
+}

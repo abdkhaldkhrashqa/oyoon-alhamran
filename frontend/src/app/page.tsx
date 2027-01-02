@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 const content = {
   ar: {
@@ -209,7 +210,7 @@ export default function Home() {
             <span className="card-bottom-label">EXPLORE YOUR PATH</span>
           </a>
 
-          <div className="pathway-card teacher-card" id="teachers">
+          <Link href="/login" className="pathway-card teacher-card" id="teachers">
             <div className="pathway-top">
               <span className="card-label">02 / EDUCATOR</span>
               <span className="card-arrow">↗</span>
@@ -218,7 +219,7 @@ export default function Home() {
             <h3>{t.teachers}</h3>
             <p>{t.teachersDesc}</p>
             <span className="card-bottom-label">INSPIRE THE FUTURE</span>
-          </div>
+          </Link>
         </div>
       </section>
 
@@ -260,4 +261,6 @@ export default function Home() {
     </main>
   );
 }
+
+
 
