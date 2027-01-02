@@ -1,4 +1,4 @@
-from functools import lru_cache
+﻿from functools import lru_cache
 
 import httpx
 import jwt
@@ -68,6 +68,7 @@ def verify_access_token(token: str) -> dict:
             return {
                 "sub": user_id,
                 "email": user.get("email"),
+                "user_metadata": user.get("user_metadata") or {},
                 "auth_method": "supabase_auth",
             }
 
@@ -77,3 +78,4 @@ def verify_access_token(token: str) -> dict:
             ) from exc
 
     raise jwt.InvalidTokenError("Unsupported signing algorithm")
+

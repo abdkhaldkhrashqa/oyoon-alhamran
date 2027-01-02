@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
+import { getMyProfile, updateMyDisplayName } from "@/lib/api";
 
 type TeacherProfile = {
   displayName: string;
@@ -30,24 +32,60 @@ export default function TeacherProfilePage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setProfile({ ...emptyProfile, ...JSON.parse(saved) });
-    } catch {
-      setProfile(emptyProfile);
+    let active = true;
+
+    async function loadProfile() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        const localProfile = saved
+          ? { ...emptyProfile, ...JSON.parse(saved) }
+          : { ...emptyProfile };
+
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          const account = await getMyProfile(data.session.access_token);
+          localProfile.displayName = account?.profile?.display_name ?? "";
+        }
+
+        if (active) setProfile(localProfile);
+      } catch {
+        if (active) setProfile(emptyProfile);
+      } finally {
+        if (active) setReady(true);
+      }
     }
-    setReady(true);
+
+    void loadProfile();
+    return () => { active = false; };
   }, []);
 
   function update<K extends keyof TeacherProfile>(key: K, value: TeacherProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
   }
 
-  function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    setEditing(false);
-    setMessage("تم حفظ التعديلات محلياً على هذا الجهاز.");
+    const name = profile.displayName.trim();
+
+    if (!name) {
+      setMessage("يرجى إدخال الاسم.");
+      return;
+    }
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("No active session");
+
+      await updateMyDisplayName(data.session.access_token, name);
+
+      const updated = { ...profile, displayName: name };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      setProfile(updated);
+      setEditing(false);
+      setMessage("تم حفظ الاسم في حسابك، وبقية البيانات محلياً.");
+    } catch {
+      setMessage("تعذر حفظ الاسم. حاول مرة أخرى.");
+    }
   }
 
   return (
@@ -166,9 +204,10 @@ export default function TeacherProfilePage() {
         </section>
 
         <p className="teacher-profile-note">
-          تنبيه: هذه نسخة تجريبية من الملف الشخصي. يتم حفظ التعديلات في التخزين المحلي للمتصفح فقط، ولا يتم تحديث ملف الحساب على الخادم أو تغيير بيانات تسجيل الدخول.
+          يُحفظ الاسم في حسابك على الخادم، أما بقية البيانات المهنية فتُحفظ محلياً على هذا الجهاز.
         </p>
       </div>
     </main>
   );
 }
+

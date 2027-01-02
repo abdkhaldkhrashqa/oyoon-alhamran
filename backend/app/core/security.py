@@ -1,4 +1,4 @@
-import jwt
+﻿import jwt
 
 from uuid import UUID
 
@@ -46,6 +46,7 @@ def get_current_user(
         return {
             "auth_user_id": user_id,
             "email": claims.get("email"),
+            "display_name": (claims.get("user_metadata") or {}).get("display_name"),
         }
 
     except (jwt.PyJWTError, ValueError, TypeError):
@@ -78,6 +79,7 @@ async def get_authenticated_user(
         "id": str(user.id),
         "email": current_user.get("email"),
         "account_status": user.account_status,
+        "display_name": current_user.get("display_name"),
     }
 
 
@@ -94,6 +96,7 @@ async def get_active_user(
     await bootstrap_user_account(
         db,
         UUID(current_user["id"]),
+        current_user.get("display_name"),
     )
 
     return current_user
@@ -156,3 +159,7 @@ def require_permission(permission_name: str):
         return current_user
 
     return permission_checker
+
+
+
+

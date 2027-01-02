@@ -12,6 +12,7 @@ from app.models.user_role import UserRole
 async def bootstrap_user_account(
     db: AsyncSession,
     user_id: UUID,
+    display_name: str | None = None,
 ) -> None:
     """Ensure an active user has a profile and an initial student role."""
 
@@ -29,19 +30,23 @@ async def bootstrap_user_account(
         return
 
     profile_result = await db.execute(
-        select(UserProfile.user_id).where(
+        select(UserProfile).where(
             UserProfile.user_id == user_id
         )
     )
+    profile = profile_result.scalar_one_or_none()
 
-    if profile_result.scalar_one_or_none() is None:
+    if profile is None:
         db.add(
             UserProfile(
                 user_id=user_id,
                 username=f"u_{user_id.hex[:28]}",
                 preferred_language="en",
+                display_name=display_name,
             )
         )
+    elif not profile.display_name and display_name:
+        profile.display_name = display_name
 
     role_result = await db.execute(
         select(UserRole.id)
@@ -99,3 +104,7 @@ async def bootstrap_user_account(
 
 
     await db.commit()
+
+
+
+

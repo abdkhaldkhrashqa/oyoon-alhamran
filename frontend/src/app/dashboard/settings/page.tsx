@@ -1,7 +1,9 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
+import { getMyProfile, updateMyDisplayName } from "@/lib/api";
 
 type Section = "profile" | "preferences" | "security";
 
@@ -10,6 +12,46 @@ export default function SettingsPage() {
   const [language, setLanguage] = useState("ar");
   const [timezone, setTimezone] = useState("Asia/Amman");
   const [notifications, setNotifications] = useState(true);
+  const [displayName, setDisplayName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [nameMessage, setNameMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadProfile() {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return;
+      try {
+        const profile = await getMyProfile(data.session.access_token);
+        if (active) setDisplayName(profile?.profile?.display_name ?? "");
+      } catch {
+        if (active) setNameMessage("تعذر تحميل الاسم.");
+      }
+    }
+    void loadProfile();
+    return () => { active = false; };
+  }, []);
+
+  async function saveDisplayName() {
+    const name = displayName.trim();
+    if (!name) {
+      setNameMessage("يرجى إدخال الاسم.");
+      return;
+    }
+    setSavingName(true);
+    setNameMessage("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("انتهت جلسة الدخول.");
+      await updateMyDisplayName(data.session.access_token, name);
+      setDisplayName(name);
+      setNameMessage("تم حفظ الاسم بنجاح.");
+    } catch {
+      setNameMessage("تعذر حفظ الاسم. حاول مرة أخرى.");
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   const sections: { id: Section; label: string; icon: string }[] = [
     { id: "profile", label: "المعلومات الشخصية", icon: "◉" },
@@ -87,6 +129,32 @@ export default function SettingsPage() {
                   راجع معلومات حسابك وملفك الشخصي.
                 </p>
 
+                <div className="mt-6 rounded-xl border border-white/10 p-5">
+                  <label htmlFor="displayName" className="mb-3 block text-sm font-semibold">
+                    الاسم الذي يظهر في حسابك
+                  </label>
+                  <input
+                    id="displayName"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    maxLength={100}
+                    placeholder="أدخل اسمك"
+                    className="w-full rounded-xl border border-white/10 bg-[#080e19] px-4 py-3 text-sm outline-none focus:border-[#53dfd0]/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={saveDisplayName}
+                    disabled={savingName}
+                    className="mt-4 rounded-xl bg-[#53dfd0] px-6 py-3 text-sm font-bold text-[#080e19] transition hover:brightness-110 disabled:opacity-50"
+                  >
+                    {savingName ? "جارٍ الحفظ..." : "حفظ الاسم"}
+                  </button>
+                  {nameMessage && (
+                    <p role="status" className="mt-3 text-sm text-[#53dfd0]">
+                      {nameMessage}
+                    </p>
+                  )}
+                </div>
                 <div className="mt-8 rounded-xl border border-dashed border-white/15 p-6 text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#53dfd0]/20 bg-[#53dfd0]/10 text-2xl text-[#53dfd0]">
                     ◉
@@ -239,3 +307,7 @@ export default function SettingsPage() {
     </main>
   );
 }
+
+
+
+

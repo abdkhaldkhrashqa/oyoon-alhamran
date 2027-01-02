@@ -466,3 +466,56 @@ export async function withdrawTeacherAnswer(
 
   return response.json();
 }
+
+export type TeacherSummary = {
+  user_id: string;
+  display_name: string | null;
+  username: string;
+  specialization: string | null;
+  accepted_answers_count: number;
+  rating_average: number | null;
+  rating_count: number;
+};
+
+export async function getTeacherSummary(
+  accessToken: string,
+  userId: string,
+): Promise<TeacherSummary> {
+  const response = await fetch(
+    `${API_URL}/v1/teachers/${userId}/summary`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to load teacher summary: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function updateMyDisplayName(
+  accessToken: string,
+  displayName: string,
+) {
+  const response = await fetch(`${API_URL}/v1/account/profile`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ display_name: displayName.trim() }),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to update display name: ${response.status}`);
+  }
+
+  return response.json();
+}
